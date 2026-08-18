@@ -109,7 +109,7 @@ def ask(request: AskRequest) -> dict[str, str]:
 
     return {
         "topic": result.get("topic"),
-        "report": result.get("report"),
+        "blog_post": result.get("blog_post"),
     }
 
 
