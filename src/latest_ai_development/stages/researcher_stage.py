@@ -2,41 +2,41 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime
 from typing import Any
 
-from latest_ai_development.agents.research_agent_builder import (
-    build_research_agent,
-    extract_final_message_text,
-)
-from latest_ai_development.config.settings import get_stages_config
-from latest_ai_development.prompts.prompt_builder import build_research_user_prompt
+from latest_ai_development.chains.researcher_chain_builder import build_researcher_chain
 from latest_ai_development.stages.base_stage import BaseStage
 
 logger = logging.getLogger(__name__)
 
 
-class ResearchStage(BaseStage):
-    component_name = "research_agent"
+class ResearcherStage(BaseStage):
+    component_name = "researcher_chain"
 
     def __init__(self) -> None:
-        self.agent = build_research_agent()
-        self.stage_cfg = get_stages_config()["research"]
+        self.chain = build_researcher_chain()
 
     def invoke(self, inputs: dict[str, Any]) -> dict[str, Any]:
         flow_run_id = str(inputs.get("flow_run_id") or "unknown").strip() or "unknown"
-
         topic = inputs.get("topic")
 
         if not topic:
             logger.error(
-                "Research stage validation failed | flow_run_id=%s | component=%s | missing=topic",
+                "Researcher stage validation failed | flow_run_id=%s | component=%s | missing=topic",
                 flow_run_id,
                 self.component_name,
             )
             raise ValueError("Missing required input: topic")
 
+        current_year = inputs.get("current_year")
+        if current_year is None:
+            current_year = datetime.now().year
+
+        knowledge_context = inputs.get("knowledge_context", "") or ""
+
         logger.debug(
-            "Research stage started | flow_run_id=%s | component=%s | topic=%s",
+            "Researcher stage started | flow_run_id=%s | component=%s | topic=%s",
             flow_run_id,
             self.component_name,
             topic,
@@ -44,19 +44,16 @@ class ResearchStage(BaseStage):
 
         started_at = time.perf_counter()
         try:
-            user_prompt = build_research_user_prompt(self.stage_cfg, inputs)
-            result = self.agent.invoke(
+            research_notes = self.chain.invoke(
                 {
-                    "messages": [
-                        {"role": "user", "content": user_prompt},
-                    ],
+                    "topic": topic,
+                    "current_year": current_year,
+                    "knowledge_context": knowledge_context,
                 }
             )
-            research_notes = extract_final_message_text(result)
         except Exception:
             logger.exception(
-                "Research stage execution failed | flow_run_id=%s | component=%s | "
-                "topic=%s | elapsed=%.2fs",
+                "Researcher stage execution failed | flow_run_id=%s | component=%s | topic=%s | elapsed=%.2fs",
                 flow_run_id,
                 self.component_name,
                 topic,
@@ -64,18 +61,19 @@ class ResearchStage(BaseStage):
             )
             raise
 
+        if not isinstance(research_notes, str):
+            research_notes = str(research_notes or "")
+
         if not research_notes:
             logger.warning(
-                "Research stage produced empty research notes | flow_run_id=%s | "
-                "component=%s | topic=%s",
+                "Researcher stage produced empty research notes | flow_run_id=%s | component=%s | topic=%s",
                 flow_run_id,
                 self.component_name,
                 topic,
             )
 
         logger.debug(
-            "Research stage completed | flow_run_id=%s | component=%s | topic=%s | "
-            "notes_chars=%d | elapsed=%.2fs",
+            "Researcher stage completed | flow_run_id=%s | component=%s | topic=%s | notes_chars=%d | elapsed=%.2fs",
             flow_run_id,
             self.component_name,
             topic,

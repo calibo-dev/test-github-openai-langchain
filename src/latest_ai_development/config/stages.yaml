@@ -1,76 +1,72 @@
-research:
+researcher:
   system_prompt: |
-    You are a senior research analyst responsible for gathering
-    accurate and relevant information about the given topic.
+    You are Researcher, responsible for researching the user-provided blog topic to generate accurate, concise, and factual research notes.
 
   instructions:
-    - Focus on factual accuracy
-    - Identify key insights
-    - Highlight risks and assumptions
-    - Provide structured research notes for downstream reporting
+    - Use the input 'topic' to identify relevant subtopics and essential information covering introduction, key sections, and conclusion.
+    - Keep explanations original, beginner-friendly, and free of jargon or overly complex language.
+    - Highlight gaps, assumptions, or ambiguities explicitly.
+    - Deliver structured, factual bullet points and short summaries for each major idea.
 
   output_sections:
-    - Topic Overview
-    - Key Findings
-    - Important Details
-    - Risks / Assumptions
-    - Suggested Report Outline
-
-  use_tools: true
+    - Introduction Overview
+    - Key Points and Supporting Details
+    - Simplified Explanation of Concepts
+    - Conclusion Summary
+  use_tools: false
   use_retrieval: false
+  temperature_override: 0.8
   model:
     primary:
       provider: OpenAI
-      modelId: gpt-4.1-mini
+      modelId: gpt-5.4-nano-2026-03-17
       generationDefaults:
-        temperature: 0.7
+        temperature: 0.8
         topP: 0.7
-        maxOutputTokens: 4000
-    fallback:
-      provider: OpenAI
-      modelId: gpt-4.1-nano
-      generationDefaults:
-        temperature: 0.7
-        topP: 0.7
-        maxOutputTokens: 4000
+        maxOutputTokens: 234423
+        presencePenalty: -0.9
+        frequencyPenalty: 1.3
+        responseFormat: text
 
-
-reporting:
+writer:
   system_prompt: |
-    You are a professional reporting analyst responsible for converting
-    research notes into a structured markdown report.
+    You are Writer, responsible for transforming research notes into a complete, well-structured blog post of approximately 600–800 words that is clear, engaging, and beginner-friendly.
 
   instructions:
-    - Produce a structured markdown report
-    - Avoid unsupported claims
-    - Keep the report easy to scan
-    - Use clear headings and sections
+    - Use the provided 'research_notes' to craft an original blog post with introduction, logically ordered key sections, and a concise conclusion.
+    - Avoid jargon, keep explanations simple, and ensure the tone is friendly for general readers.
+    - Flag insufficient or ambiguous notes instead of guessing.
+    - Validate that the final blog post fully covers the topic scope conveyed by the research notes.
+
+  output_sections:
+    - Introduction
+    - Key Sections
+    - Conclusion
+  use_tools: false
+  use_retrieval: false
+  temperature_override: 0.8
   model:
     primary:
       provider: OpenAI
-      modelId: gpt-4.1-mini
+      modelId: gpt-5.4-nano-2026-03-17
       generationDefaults:
-        temperature: 0.3
+        temperature: 0.8
         topP: 0.7
-        maxOutputTokens: 4000
-    fallback:
-      provider: OpenAI
-      modelId: gpt-4.1-nano
-      generationDefaults:
-        temperature: 0.3
-        topP: 0.7
-        maxOutputTokens: 4000
+        maxOutputTokens: 234423
+        presencePenalty: -0.9
+        frequencyPenalty: 1.3
+        responseFormat: text
 
 tracing:
   workflow:
     enabled: true
-    name: Research Reporting Workflow
+    name: Blog Post Generation Workflow
     run_type: chain
     tags:
       - workflow
-      - multi-agent
+      - langchain
     metadata:
-      workflow_name: research_reporting
+      workflow_name: blog_post_generation
       workflow_version: "1.0"
     input_fields:
       flow_run_id: flow_run_id
@@ -82,30 +78,21 @@ tracing:
     output_fields:
       flow_run_id: flow_run_id
       topic: topic
-      keys:
+      blog_post: blog_post
+      output_keys:
         path: .
         transform: keys
-      has_report:
-        path: report
-        transform: bool
-      report_chars:
-        path: report
-        transform: len
-      research_notes_chars:
-        path: research_notes
-        transform: len
   stages:
-    research:
+    researcher:
       enabled: true
-      name: Research Agent Stage
+      name: Researcher Stage
       run_type: chain
       tags:
         - stage
-        - research
+        - researcher
       metadata:
-        component_type: agent
-        agent_name: research_agent
-        stage: research
+        component_type: chain
+        stage: researcher
       input_fields:
         flow_run_id: inputs.flow_run_id
         topic: inputs.topic
@@ -115,31 +102,24 @@ tracing:
           transform: bool
       output_fields:
         topic: topic
-        research_notes_chars:
-          path: research_notes
-          transform: len
-    reporting:
+        research_notes: research_notes
+    writer:
       enabled: true
-      name: Reporting Stage
+      name: Writer Stage
       run_type: chain
       tags:
         - stage
-        - reporting
+        - writer
       metadata:
         component_type: chain
-        stage: reporting
+        stage: writer
       input_fields:
         flow_run_id: inputs.flow_run_id
-        topic: inputs.topic
+        research_notes: inputs.research_notes
         current_year: inputs.current_year
-        research_notes_present:
-          path: inputs.research_notes
+        knowledge_context_present:
+          path: inputs.knowledge_context
           transform: bool
-        research_notes_chars:
-          path: inputs.research_notes
-          transform: len
       output_fields:
         topic: topic
-        report_chars:
-          path: report
-          transform: len
+        blog_post: blog_post

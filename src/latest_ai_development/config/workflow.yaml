@@ -1,13 +1,10 @@
-name: latest_ai_development_workflow
-description: Sequential research and reporting workflow
+name: blog_post_generation_workflow
+description: Researcher and Writer workflow for beginner-friendly blog posts
 
-stages: 
-  - research
-  - reporting
+stages:
+  - researcher
+  - writer
 
 execution:
   mode: sequential
   save_output: false
-
-output:
-  file: report.md
